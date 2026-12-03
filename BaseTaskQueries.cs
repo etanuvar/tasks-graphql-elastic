@@ -14,49 +14,37 @@ using HotChocolate.Types;
 using HotChocolate.Types.Pagination;
 using Microsoft.Extensions.Logging;
 using Nest;
+using Acme.Workflow.Tasks.Documents;
 using Tasks.GraphQL.Elastic;
 
 namespace Tasks.GraphQL;
 
-// Przykładowy dokument — podmień na swój model z indeksu.
-public sealed class TaskDocument
-{
-    public string Id { get; set; } = default!;
-    public string Title { get; set; } = default!;
-    public string Status { get; set; } = default!;
-    public int Priority { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime? DueDate { get; set; }
-    public string? AssigneeId { get; set; }
-    public string OrganizationUnitId { get; set; } = default!;
-}
-
 [ExtendObjectType(OperationTypeNames.Query)]
-public sealed class TaskQueries
+public sealed class BaseTaskQueries
 {
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 100;
 
-    private static readonly ElasticFilterTranslator FilterTranslator = new(TaskEsFields.Map);
+    private static readonly ElasticFilterTranslator FilterTranslator = new(BaseTaskEsFields.Map);
 
     private static readonly ElasticSortTranslator SortTranslator = new(
-        TaskEsFields.Map,
-        defaultSort: new EsSortSpec("createdAt", Descending: true),
-        tieBreakerField: TaskEsFields.TieBreakerField);
+        BaseTaskEsFields.Map,
+        defaultSort: new EsSortSpec("taskCreatedAt", Descending: true),
+        tieBreakerField: BaseTaskEsFields.TieBreakerField);
 
     // Kolejność atrybutów ma znaczenie: Paging -> Filtering -> Sorting.
     [Authorize] // HotChocolate.Authorization, nie Microsoft.AspNetCore.Authorization
     [UsePaging(IncludeTotalCount = true, DefaultPageSize = DefaultPageSize, MaxPageSize = MaxPageSize)]
-    [UseFiltering(typeof(TaskFilterInputType))]
-    [UseSorting(typeof(TaskSortInputType))]
-    public async Task<Connection<TaskDocument>> GetTasks(
+    [UseFiltering(typeof(BaseTaskFilterInputType))]
+    [UseSorting(typeof(BaseTaskSortInputType))]
+    public async Task<Connection<BaseTaskDocument>> GetTasks(
         IResolverContext context,
         IFilterContext filterContext,
         ISortingContext sortingContext,
         ClaimsPrincipal user,
         [Service] IElasticClient elastic,
         [Service] ITaskPermissionQueryProvider permissions,
-        [Service] ILogger<TaskQueries> logger,
+        [Service] ILogger<BaseTaskQueries> logger,
         CancellationToken ct)
     {
         // Sami obsługujemy where/order — middleware ma ich nie aplikować na wyniku.
@@ -93,7 +81,7 @@ public sealed class TaskQueries
         if (clientQuery is not null)
             filters.Add(clientQuery);
 
-        var request = new SearchRequest<TaskDocument>(TaskEsFields.IndexName)
+        var request = new SearchRequest<BaseTaskDocument>(BaseTaskEsFields.IndexName)
         {
             // Oba w kontekście filter -> AND. Klient nie "wyjdzie" poza uprawnienia,
             // nawet używając `or`, bo jego zapytanie jest rodzeństwem filtra uprawnień.
@@ -104,7 +92,7 @@ public sealed class TaskQueries
             TrackTotalHits = new TrackTotalHits(true)
         };
 
-        var response = await elastic.SearchAsync<TaskDocument>(request, ct);
+        var response = await elastic.SearchAsync<BaseTaskDocument>(request, ct);
         if (!response.IsValid)
         {
             logger.LogError("Elasticsearch task query failed: {Debug}", response.DebugInformation);
@@ -119,7 +107,7 @@ public sealed class TaskQueries
             hits.Reverse(); // przy paginacji wstecz ES zwrócił odwróconą kolejność
 
         var edges = hits
-            .Select(h => new Edge<TaskDocument>(h.Source, EsCursor.Encode(fingerprint, h.Sorts)))
+            .Select(h => new Edge<BaseTaskDocument>(h.Source, EsCursor.Encode(fingerprint, h.Sorts)))
             .ToList();
 
         var pageInfo = new ConnectionPageInfo(
@@ -128,7 +116,7 @@ public sealed class TaskQueries
             startCursor: edges.FirstOrDefault()?.Cursor,
             endCursor: edges.LastOrDefault()?.Cursor);
 
-        return new Connection<TaskDocument>(edges, pageInfo, (int)response.Total);
+        return new Connection<BaseTaskDocument>(edges, pageInfo, (int)response.Total);
     }
 
     private static GraphQLException Error(string message, string code) =>

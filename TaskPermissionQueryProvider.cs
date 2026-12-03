@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading;
@@ -14,13 +15,17 @@ public interface ITaskPermissionQueryProvider
 }
 
 /// <summary>
-/// Przykład: użytkownik widzi zadania przypisane do siebie LUB z jednostek, do których należy.
-/// Zasada: fail-closed — brak danych o uprawnieniach = match_none, nigdy match_all.
+/// Użytkownik widzi zadania, w których pole `entitled` (BaseTaskDocument.Entitled,
+/// [ElasticTermsKeyword]) zawiera jego identyfikator albo którąś z jego grup/ról.
+/// Zasada fail-closed: brak tożsamości = błąd, nigdy match_all.
 /// </summary>
 public sealed class TaskPermissionQueryProvider : ITaskPermissionQueryProvider
 {
+    private const string EntitledField = "entitled";
+
     public ValueTask<QueryContainer> BuildAsync(ClaimsPrincipal user, CancellationToken ct)
     {
+        // TODO: użyj tego claimu, którego wartości faktycznie trafiają do Entitled (login, SID, itp.)
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
         if (string.IsNullOrEmpty(userId))
             throw new GraphQLException(ErrorBuilder.New()
@@ -28,19 +33,20 @@ public sealed class TaskPermissionQueryProvider : ITaskPermissionQueryProvider
                 .SetCode("AUTH_NOT_AUTHENTICATED")
                 .Build());
 
-        var units = user.FindAll("org_unit").Select(c => c.Value).Where(v => v.Length > 0).ToList();
+        var principals = new List<string> { userId };
 
-        // IsStrict = true: jeśli zapytanie okaże się "conditionless", NEST rzuci wyjątek
-        // zamiast po cichu je pominąć (co oznaczałoby brak filtra uprawnień!).
-        var should = new System.Collections.Generic.List<QueryContainer>
+        // TODO: grupy/role w tym samym formacie, w jakim zapisywane są w Entitled
+        principals.AddRange(user.FindAll(ClaimTypes.Role).Select(c => c.Value));
+
+        // IsStrict = true: zapytanie "conditionless" rzuci wyjątek zamiast zostać po cichu
+        // pominięte przez NEST (co oznaczałoby brak filtra uprawnień).
+        QueryContainer query = new TermsQuery
         {
-            new TermQuery { Field = "assigneeId", Value = userId, IsStrict = true }
+            Field = EntitledField,
+            Terms = principals.Where(p => p.Length > 0).Distinct().ToList(),
+            IsStrict = true
         };
 
-        if (units.Count > 0)
-            should.Add(new TermsQuery { Field = "organizationUnitId", Terms = units, IsStrict = true });
-
-        QueryContainer query = new BoolQuery { Should = should, MinimumShouldMatch = 1, IsStrict = true };
         return ValueTask.FromResult(query);
     }
 }

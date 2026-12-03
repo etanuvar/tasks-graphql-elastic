@@ -99,6 +99,13 @@ public sealed class ElasticFilterTranslator
                               => Range(field, op, value, gqlPath),
                 "ngt" or "ngte" or "nlt" or "nlte"
                               => Not(Range(field, op[1..], value, gqlPath)),
+
+                // Tablice skalarów (np. participants, keywords). ES "spłaszcza" tablice,
+                // więc some: { eq: x } to zwykły term na polu tablicowym.
+                "some"        => AllOf(VisitOperations(gqlPath, field, RequireMap(value, gqlPath))),
+                "none"        => Not(AllOf(VisitOperations(gqlPath, field, RequireMap(value, gqlPath)))),
+                "any"         => value is true ? Exists(field) : Not(Exists(field)),
+                "all"         => throw Error($"Operation 'all' on '{gqlPath}' is not supported."),
                 _ => throw Error($"Operation '{op}' on '{gqlPath}' is not supported.")
             };
         }
@@ -109,11 +116,11 @@ public sealed class ElasticFilterTranslator
     // (np. term z pustym stringiem), co zmieniałoby semantykę filtra.
 
     private static QueryContainer Term(EsField f, object value) =>
-        new TermQuery { Field = f.ExactPath, Value = ToEsValue(value), IsVerbatim = true };
+        new TermQuery { Field = f.ExactPath, Value = ToEsValue(f, value), IsVerbatim = true };
 
     private static QueryContainer Terms(EsField f, object? value)
     {
-        var values = InputMaps.AsList(value).Where(v => v is not null).Select(v => ToEsValue(v!)).ToList();
+        var values = InputMaps.AsList(value).Where(v => v is not null).Select(v => ToEsValue(f, v!)).ToList();
         if (values.Count > MaxInValues)
             throw Error($"The 'in' operation accepts at most {MaxInValues} values.");
 
@@ -133,6 +140,12 @@ public sealed class ElasticFilterTranslator
 
     private static QueryContainer Not(QueryContainer q) => new BoolQuery { MustNot = [q] };
 
+    private static QueryContainer AllOf(IEnumerable<QueryContainer> queries)
+    {
+        var list = queries.ToList();
+        return list.Count == 1 ? list[0] : new BoolQuery { Filter = list };
+    }
+
     private static QueryContainer Range(EsField f, string op, object? value, string gqlPath)
     {
         if (value is null)
@@ -140,6 +153,9 @@ public sealed class ElasticFilterTranslator
 
         switch (f.Kind)
         {
+            case EsFieldKind.Boolean:
+                throw Error($"Operation '{op}' is not supported on boolean field '{gqlPath}'.");
+
             case EsFieldKind.Date:
             {
                 var dm = DateMath.Anchored(ToUtc(value));
@@ -184,10 +200,14 @@ public sealed class ElasticFilterTranslator
 
     // ---------- konwersje ----------
 
-    private static object ToEsValue(object value) => value switch
+    private static object ToEsValue(EsField f, object value) => value switch
     {
-        // Dostosuj do tego, jak enumy są zindeksowane (string vs int).
+        // Guid z Newtonsoft trafia do indeksu w formacie "D" (małe litery, z myślnikami).
+        Guid g => g.ToString("D"),
+        // Enumy: jako liczba dla pól liczbowych, jako nazwa dla keyword.
+        Enum e when f.Kind == EsFieldKind.Number => Convert.ToInt64(e, CultureInfo.InvariantCulture),
         Enum e => e.ToString(),
+        DateOnly d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         DateTimeOffset dto => dto.UtcDateTime,
         DateTime dt => ToUtc(dt),
         _ => value
@@ -198,6 +218,7 @@ public sealed class ElasticFilterTranslator
         DateTime { Kind: DateTimeKind.Unspecified } dt => DateTime.SpecifyKind(dt, DateTimeKind.Utc),
         DateTime dt => dt.ToUniversalTime(),
         DateTimeOffset dto => dto.UtcDateTime,
+        DateOnly d => d.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
         string s => DateTimeOffset.Parse(s, CultureInfo.InvariantCulture).UtcDateTime,
         _ => throw Error($"Value '{value}' is not a valid date.")
     };

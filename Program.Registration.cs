@@ -10,7 +10,7 @@ builder.Services
     .AddGraphQLServer()
     .AddAuthorization()            // HotChocolate.AspNetCore.Authorization
     .AddQueryType()
-    .AddTypeExtension<TaskQueries>()
+    .AddTypeExtension<BaseTaskQueries>()
     .AddFiltering()                // generuje typy wejściowe; aplikację robi nasz translator
     .AddSorting();
 
@@ -22,21 +22,24 @@ builder.Services
 query {
   tasks(
     first: 20
-    after: "eyJTIjoi..."
     where: {
-      or: [{ status: { eq: "OPEN" } }, { priority: { gte: 3 } }]
-      createdAt: { gte: "2026-11-01T00:00:00Z" }
-      title: { contains: "raport" }
+      processingState: { in: [1, 2] }
+      finishedAt: { eq: null }
+      taskCreatedAt: { gte: "2026-11-01T00:00:00Z" }
+      processName: { contains: "kredyt" }
+      participants: { some: { eq: "jan.kowalski" } }
+      slots: { s3: { numberValue: { gte: 10000 } }, s7: { boolValue: { eq: true } } }
+      or: [{ priority: { gte: 3 } }, { handledBy: { eq: null } }]
     }
-    order: [{ dueDate: ASC }, { priority: DESC }]
+    order: [{ priority: DESC }, { taskCreatedAt: ASC }]
   ) {
     totalCount
     pageInfo { hasNextPage endCursor }
-    nodes { id title status priority dueDate }
+    nodes { id instanceId processName currentStepName state status priority taskCreatedAt }
   }
 }
 
 Do ES idzie:
-bool.filter = [ <uprawnienia>, bool.filter[ bool.should[status=OPEN, priority>=3], createdAt>=..., wildcard title.keyword *raport* ] ]
-sort = [dueDate asc, priority desc, id asc], size = 21, search_after = <z kursora>
+bool.filter = [ terms entitled [user, grupy...], bool.filter[ ... filtr klienta ... ] ]
+sort = [priority desc, taskCreatedAt asc, id asc], size = 21
 */

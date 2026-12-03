@@ -11,10 +11,9 @@ namespace Tasks.GraphQL;
 /// Nazwy w ES zakładają domyślne camelCase z NEST.
 ///
 /// ZAŁOŻENIA O MAPPINGU (sprawdź: GET {index}/_mapping):
-///  - [ElasticTermsKeyword]      -> pole keyword
-///  - [ElasticMatchTermKeyword]  -> text + sub-pole ".keyword"
-///  - Guid                       -> keyword
-///  - string bez atrybutu        -> mapping dynamiczny ES: text + ".keyword"
+///  - stringi i Guidy (z atrybutami i bez) -> mapping dynamiczny ES: text + sub-pole ".keyword"
+///    (potwierdzone: sortowanie po "id" kończyło się błędem fielddata, a backend filtruje
+///    po "participants.keyword"); dokładne dopasowania i sortowanie idą po ".keyword"
 ///  - short / int                -> liczba, DateTime -> date
 ///  - slots.sN.*                 -> mapping dynamiczny: stringValue text+keyword, dateValue date,
 ///                                  numberValue liczba (UWAGA: long vs float zależy od pierwszej
@@ -33,10 +32,10 @@ public static class BaseTaskEsFields
         var map = new Dictionary<string, EsField>(StringComparer.Ordinal)
         {
             // Guid / Guid?
-            ["id"]                 = Keyword("id"),
-            ["instanceId"]         = Keyword("instanceId"),
-            ["parentInstanceId"]   = Keyword("parentInstanceId"),
-            ["processPartitionId"] = Keyword("processPartitionId"),
+            ["id"]                 = TextWithKeyword("id"),
+            ["instanceId"]         = TextWithKeyword("instanceId"),
+            ["parentInstanceId"]   = TextWithKeyword("parentInstanceId"),
+            ["processPartitionId"] = TextWithKeyword("processPartitionId"),
 
             // [ElasticMatchTermKeyword] – identyfikatory (w GraphQL tylko dokładne dopasowanie)
             ["processId"]          = TextWithKeyword("processId"),
@@ -52,8 +51,8 @@ public static class BaseTaskEsFields
             ["finishedByName"]     = TextWithKeyword("finishedByName"),
 
             // [ElasticTermsKeyword]
-            ["workflowId"]         = Keyword("workflowId"),
-            ["participants"]       = Keyword("participants"),   // tablica
+            ["workflowId"]         = TextWithKeyword("workflowId"),
+            ["participants"]       = TextWithKeyword("participants"),   // tablica
 
             // string bez atrybutu (mapping dynamiczny)
             ["parentWorkflowId"]   = TextWithKeyword("parentWorkflowId"),

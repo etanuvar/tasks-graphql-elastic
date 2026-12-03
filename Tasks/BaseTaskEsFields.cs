@@ -23,12 +23,6 @@ namespace Tasks.GraphQL;
 /// </summary>
 public static class BaseTaskEsFields
 {
-    /// <summary>
-    /// Indeks (lub alias). Można podać kilka indeksów po przecinku, np. aktywne i zamknięte
-    /// zadania; search_after działa wtedy na całości, bo tie-breaker (Guid id) jest globalnie unikalny.
-    /// </summary>
-    public const string IndexName = "tasks";
-
     /// <summary>Liczba slotów w SlotsDefinition (S0..S20).</summary>
     public const int SlotCount = 21;
 
@@ -103,7 +97,6 @@ public static class BaseTaskEsFields
 
     /// <summary>Definicja wyszukiwania używana przez resolver. Musi być po Map (kolejność inicjalizacji).</summary>
     public static readonly EsSearchDefinition<BaseTaskDocument> Search = new(
-        IndexName,
         Map,
         defaultSort: new EsSortSpec("taskCreatedAt", Descending: true),
         tieBreakerField: TieBreakerField);

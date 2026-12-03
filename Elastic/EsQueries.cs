@@ -7,28 +7,28 @@ namespace Tasks.GraphQL.Elastic;
 internal static class EsQueries
 {
     /// <summary>
-    /// Filtr uprawnień AND filtr klienta, oba w kontekście filter.
+    /// Zapytanie backendu (uprawnienia) AND filtr klienta, oba w kontekście filter.
     /// Klient nie "wyjdzie" poza uprawnienia nawet przez `or`, bo jego zapytanie
-    /// jest rodzeństwem filtra uprawnień, a nie jego rodzicem.
+    /// jest rodzeństwem zapytania backendu, a nie jego rodzicem.
     /// </summary>
-    public static QueryContainer Secured(QueryContainer permissionFilter, QueryContainer? clientFilter)
+    public static QueryContainer Secured(QueryContainer? backendQuery, QueryContainer? clientFilter)
     {
-        EnsureNotConditionless(permissionFilter);
+        EnsureNotConditionless(backendQuery);
 
-        var filters = new List<QueryContainer> { permissionFilter };
-        if (clientFilter is not null)
-            filters.Add(clientFilter);
+        if (clientFilter is null)
+            return backendQuery!;
 
-        return new BoolQuery { Filter = filters };
+        return new BoolQuery { Filter = new List<QueryContainer> { backendQuery!, clientFilter } };
     }
 
     /// <summary>
-    /// NEST po cichu pomija zapytania "conditionless" — pusty filtr uprawnień
-    /// oznaczałby dostęp do wszystkich dokumentów, więc odmawiamy wykonania zapytania.
+    /// Fail-closed: brak zapytania z backendu albo zapytanie "conditionless" (które NEST
+    /// po cichu pomija) oznaczałoby dostęp do wszystkich dokumentów, więc odmawiamy.
+    /// Jeśli ktoś (np. admin) ma widzieć wszystko, backend musi zwrócić jawne MatchAllQuery.
     /// </summary>
-    private static void EnsureNotConditionless(QueryContainer? permissionFilter)
+    private static void EnsureNotConditionless(QueryContainer? backendQuery)
     {
-        if (permissionFilter is null || ((IQueryContainer)permissionFilter).IsConditionless)
-            throw new InvalidOperationException("Permission filter is empty — refusing to query.");
+        if (backendQuery is null || ((IQueryContainer)backendQuery).IsConditionless)
+            throw new InvalidOperationException("Backend permission query is empty — refusing to query.");
     }
 }

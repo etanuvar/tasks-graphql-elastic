@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using HotChocolate.Types.Pagination;
 using Nest;
 
@@ -22,10 +23,12 @@ internal static class EsConnectionBuilder
             .Select(hit => new Edge<TDocument>(hit.Source, EsCursor.Encode(sortFingerprint, hit.Sorts)))
             .ToList();
 
+        var total = (int)Math.Min(totalCount, int.MaxValue);
+
         return new Connection<TDocument>(
             edges,
             BuildPageInfo(edges, paging, hasMore),
-            (int)Math.Min(totalCount, int.MaxValue));
+            _ => ValueTask.FromResult(total));
     }
 
     /// <summary>

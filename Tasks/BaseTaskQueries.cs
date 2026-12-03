@@ -32,15 +32,15 @@ public sealed class BaseTaskQueries
         ISortingContext sorting,
         ClaimsPrincipal user,
         [Service] EsConnectionSearch search,
-        [Service] ITaskPermissionQueryProvider permissions,
+        [Service] IBaseTaskSearchRequestFactory backendSearch,
         CancellationToken ct)
     {
         // where/order tłumaczymy sami na zapytanie ES — middleware ma ich nie aplikować.
         filter.Handled(false);
         sorting.Handled(false);
 
-        var input = new EsSearchInput(
-            PermissionFilter: await permissions.BuildAsync(user, ct),
+        var input = new EsSearchInput<BaseTaskDocument>(
+            BackendRequest: await backendSearch.CreateAsync(user, ct),
             Where: filter.ToDictionary(),
             Order: sorting.ToList(),
             Paging: CursorPagingArguments.FromContext(context, DefaultPageSize, MaxPageSize));

@@ -9,41 +9,45 @@ using Tasks.GraphQL.Elastic.Paging;
 namespace Tasks.GraphQL.Elastic;
 
 /// <summary>Dane z jednego wywołania resolvera, potrzebne do zbudowania zapytania.</summary>
-/// <param name="PermissionFilter">Filtr uprawnień od backendu — zawsze dokładany.</param>
+/// <param name="BackendRequest">
+/// SearchRequest z backendu (indeks + Query z uprawnieniami). Jego Query jest zawsze zachowane,
+/// a Sort / SearchAfter / Size / From / TrackTotalHits są nadpisywane przez paginację GraphQL.
+/// Powinien być nową instancją na każde wywołanie, bo jest modyfikowany.
+/// </param>
 /// <param name="Where">IFilterContext.ToDictionary()</param>
 /// <param name="Order">ISortingContext.ToList()</param>
 /// <param name="Paging">Argumenty Relay.</param>
-public sealed record EsSearchInput(
-    QueryContainer PermissionFilter,
+public sealed record EsSearchInput<TDocument>(
+    SearchRequest<TDocument> BackendRequest,
     object? Where,
     object? Order,
-    CursorPagingArguments Paging);
+    CursorPagingArguments Paging)
+    where TDocument : class;
 
 /// <summary>
 /// Generyczne wyszukiwanie w ES zwracające Relay-owe Connection:
-/// where + order + uprawnienia -> SearchRequest -> search_after -> Connection.
+/// request z backendu + where + order -> search_after -> Connection.
 /// </summary>
 public sealed class EsConnectionSearch(IElasticClient elastic, ILogger<EsConnectionSearch> logger)
 {
     public async Task<Connection<TDocument>> ExecuteAsync<TDocument>(
         EsSearchDefinition<TDocument> definition,
-        EsSearchInput input,
+        EsSearchInput<TDocument> input,
         CancellationToken ct)
         where TDocument : class
     {
         var sort = definition.Sort.Translate(input.Order);
         var sortFingerprint = ElasticSortTranslator.Fingerprint(sort);
 
-        var request = new SearchRequest<TDocument>(definition.IndexName)
-        {
-            Query = EsQueries.Secured(input.PermissionFilter, definition.Filter.Translate(input.Where)),
-            Sort = ElasticSortTranslator.ToNest(sort, reverse: input.Paging.IsBackward),
-            SearchAfter = DecodeCursor(input.Paging, sortFingerprint),
-            Size = input.Paging.PageSize + 1, // +1: żeby wiedzieć, czy jest kolejna strona
-            TrackTotalHits = new TrackTotalHits(true)
-        };
+        var request = input.BackendRequest;
+        request.Query = EsQueries.Secured(request.Query, definition.Filter.Translate(input.Where));
+        request.Sort = ElasticSortTranslator.ToNest(sort, reverse: input.Paging.IsBackward);
+        request.SearchAfter = DecodeCursor(input.Paging, sortFingerprint);
+        request.From = null;                       // search_after nie łączy się z from
+        request.Size = input.Paging.PageSize + 1;  // +1: żeby wiedzieć, czy jest kolejna strona
+        request.TrackTotalHits = true;
 
-        var response = await SearchAsync(request, definition.IndexName, ct);
+        var response = await SearchAsync(request, ct);
 
         return EsConnectionBuilder.Build(response.Hits, input.Paging, sortFingerprint, response.Total);
     }
@@ -53,7 +57,6 @@ public sealed class EsConnectionSearch(IElasticClient elastic, ILogger<EsConnect
 
     private async Task<ISearchResponse<TDocument>> SearchAsync<TDocument>(
         SearchRequest<TDocument> request,
-        string indexName,
         CancellationToken ct)
         where TDocument : class
     {
@@ -61,7 +64,8 @@ public sealed class EsConnectionSearch(IElasticClient elastic, ILogger<EsConnect
         if (response.IsValid)
             return response;
 
-        logger.LogError("Elasticsearch query on {Index} failed: {Debug}", indexName, response.DebugInformation);
+        logger.LogError("Elasticsearch query for {Document} failed: {Debug}",
+            typeof(TDocument).Name, response.DebugInformation);
         throw GraphQLErrors.Create("Unable to fetch data.", "SEARCH_FAILED");
     }
 }

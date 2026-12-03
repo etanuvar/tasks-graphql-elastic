@@ -4,7 +4,7 @@ using Tasks.GraphQL.Elastic;
 
 builder.Services
     .AddSingleton<EsConnectionSearch>()   // generyczne wyszukiwanie ES -> Connection
-    .AddScoped<ITaskPermissionQueryProvider, TaskPermissionQueryProvider>();
+    .AddScoped<IBaseTaskSearchRequestFactory, /* Twoja implementacja */>();
     // IElasticClient (NEST) zarejestrowany jak dotychczas, jako singleton
 
 builder.Services
@@ -41,6 +41,6 @@ query {
 }
 
 Do ES idzie:
-bool.filter = [ terms entitled [user, grupy...], bool.filter[ ... filtr klienta ... ] ]
+bool.filter = [ <Query z backendowego SearchRequest>, bool.filter[ ... filtr klienta ... ] ]
 sort = [priority desc, taskCreatedAt asc, id asc], size = 21
 */

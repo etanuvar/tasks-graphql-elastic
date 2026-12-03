@@ -18,17 +18,35 @@ HotChocolate GraphQL endpoint that lists tasks from Elasticsearch (NEST 7.x) wit
 
 ## Files
 
+`Elastic/` – generic, document-agnostic infrastructure
+
 | File | Purpose |
 |------|---------|
-| `BaseTaskQueries.cs` | `tasks` resolver over `BaseTaskDocument`: paging, query assembly, connection |
+| `EsConnectionSearch.cs` | executes the search: where + order + permissions → `SearchRequest` → `Connection<T>` |
+| `EsSearchDefinition.cs` | per-document config: index, field whitelist, filter/sort translators |
+| `EsQueries.cs` | combines permission and client filters (with the conditionless guard) |
 | `ElasticFilterTranslator.cs` | `where` → NEST `QueryContainer` |
 | `ElasticSortTranslator.cs` | `order` → NEST sorts, sort fingerprint |
-| `EsCursor.cs` | cursor encoding/decoding |
-| `TaskPermissionQueryProvider.cs` | backend permission filter (`entitled` terms, claims-based) |
-| `BaseTaskEsTypes.cs` | whitelisted filter/sort input types for `BaseTaskDocument` |
-| `BaseTaskEsFields.cs` | GraphQL field → ES field map (+ mapping assumptions) |
+| `EsField.cs` | ES field description and factory helpers |
 | `InputMaps.cs` | normalizes HotChocolate filter/sort input trees |
-| `Program.Registration.cs` | DI / schema registration and a sample query |
+| `GraphQLErrors.cs` | GraphQL errors with codes |
+| `Paging/CursorPagingArguments.cs` | first/last/after/before → page size, cursor, direction |
+| `Paging/EsConnectionBuilder.cs` | hits → edges + pageInfo + totalCount |
+| `Paging/EsCursor.cs` | cursor encoding/decoding (`search_after` values) |
+
+`Tasks/` – `BaseTaskDocument` specifics
+
+| File | Purpose |
+|------|---------|
+| `BaseTaskQueries.cs` | thin `tasks` resolver |
+| `BaseTaskEsFields.cs` | GraphQL field → ES field map, mapping assumptions, search definition |
+| `BaseTaskEsTypes.cs` | whitelisted filter/sort input types |
+| `TaskPermissionQueryProvider.cs` | backend permission filter (`entitled` terms) |
+
+`Program.Registration.cs` – DI / schema registration and a sample query.
+
+To expose another document type: add a field map + `EsSearchDefinition<T>`, filter/sort input
+types, and a resolver that calls `EsConnectionSearch.ExecuteAsync`.
 
 Not compiled as-is: written against the HotChocolate 13–15 API surface; check the
 `Connection<T>` constructor and `ToDictionary()` / `ToList()` shapes for your version.

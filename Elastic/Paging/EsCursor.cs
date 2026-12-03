@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using HotChocolate;
 
-namespace Tasks.GraphQL.Elastic;
+namespace Tasks.GraphQL.Elastic.Paging;
 
 /// <summary>
 /// Kursor = base64url(JSON { s: odcisk sortowania, v: wartości sort z hita }).
@@ -53,5 +53,5 @@ internal static class EsCursor
     };
 
     private static GraphQLException Error(string message) =>
-        new(ErrorBuilder.New().SetMessage(message).SetCode("INVALID_CURSOR").Build());
+        GraphQLErrors.Create(message, "INVALID_CURSOR");
 }

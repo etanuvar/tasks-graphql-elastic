@@ -241,5 +241,5 @@ public sealed class ElasticFilterTranslator
         InputMaps.TryAsMap(value, out var map) ? map : throw Error($"Invalid filter value for '{context}'.");
 
     private static GraphQLException Error(string message) =>
-        new(ErrorBuilder.New().SetMessage(message).SetCode("FILTER_NOT_SUPPORTED").Build());
+        GraphQLErrors.Create(message, "FILTER_NOT_SUPPORTED");
 }

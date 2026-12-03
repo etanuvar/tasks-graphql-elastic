@@ -3,6 +3,7 @@ using Tasks.GraphQL;
 using Tasks.GraphQL.Elastic;
 
 builder.Services
+    .AddSingleton<EsConnectionSearch>()   // generyczne wyszukiwanie ES -> Connection
     .AddScoped<ITaskPermissionQueryProvider, TaskPermissionQueryProvider>();
     // IElasticClient (NEST) zarejestrowany jak dotychczas, jako singleton
 

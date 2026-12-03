@@ -3,10 +3,10 @@ using System.Linq;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
-using HotChocolate;
 using Nest;
+using Tasks.GraphQL.Elastic;
 
-namespace Tasks.GraphQL.Elastic;
+namespace Tasks.GraphQL;
 
 /// <summary>Filtr uprawnień dokładany przez backend do KAŻDEGO zapytania o zadania.</summary>
 public interface ITaskPermissionQueryProvider
@@ -28,10 +28,7 @@ public sealed class TaskPermissionQueryProvider : ITaskPermissionQueryProvider
         // TODO: użyj tego claimu, którego wartości faktycznie trafiają do Entitled (login, SID, itp.)
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
         if (string.IsNullOrEmpty(userId))
-            throw new GraphQLException(ErrorBuilder.New()
-                .SetMessage("The current user is not authenticated.")
-                .SetCode("AUTH_NOT_AUTHENTICATED")
-                .Build());
+            throw GraphQLErrors.Create("The current user is not authenticated.", "AUTH_NOT_AUTHENTICATED");
 
         var principals = new List<string> { userId };
 

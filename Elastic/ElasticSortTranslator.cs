@@ -97,5 +97,5 @@ public sealed class ElasticSortTranslator
     }
 
     private static GraphQLException Error(string message) =>
-        new(ErrorBuilder.New().SetMessage(message).SetCode("SORT_NOT_SUPPORTED").Build());
+        GraphQLErrors.Create(message, "SORT_NOT_SUPPORTED");
 }

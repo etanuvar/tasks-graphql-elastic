@@ -1,27 +1,10 @@
 using System;
 using System.Collections.Generic;
+using Acme.Workflow.Tasks.Documents;
+using Tasks.GraphQL.Elastic;
+using static Tasks.GraphQL.Elastic.EsField;
 
-namespace Tasks.GraphQL.Elastic;
-
-public enum EsFieldKind
-{
-    Keyword,
-    Text,     // pole text z sub-polem keyword (np. "processName" + "processName.keyword")
-    Number,
-    Date,
-    Boolean
-}
-
-/// <param name="Path">Ścieżka pola w indeksie ES.</param>
-/// <param name="Kind">Typ pola w mappingu.</param>
-/// <param name="KeywordPath">Dla Text: sub-pole keyword używane do eq/in/contains/sortowania.</param>
-public sealed record EsField(string Path, EsFieldKind Kind, string? KeywordPath = null)
-{
-    /// <summary>Pole, na którym robimy term/terms/wildcard/prefix/sort.</summary>
-    public string ExactPath => Kind == EsFieldKind.Text
-        ? KeywordPath ?? throw new InvalidOperationException($"Field '{Path}' has no keyword sub-field.")
-        : Path;
-}
+namespace Tasks.GraphQL;
 
 /// <summary>
 /// Whitelista dla BaseTaskDocument: nazwa pola w GraphQL -> pole w ES.
@@ -46,12 +29,6 @@ public static class BaseTaskEsFields
     /// </summary>
     public const string IndexName = "tasks";
 
-    private static EsField Keyword(string path) => new(path, EsFieldKind.Keyword);
-    private static EsField TextKw(string path) => new(path, EsFieldKind.Text, $"{path}.keyword");
-    private static EsField Number(string path) => new(path, EsFieldKind.Number);
-    private static EsField Date(string path) => new(path, EsFieldKind.Date);
-    private static EsField Bool(string path) => new(path, EsFieldKind.Boolean);
-
     /// <summary>Liczba slotów w SlotsDefinition (S0..S20).</summary>
     public const int SlotCount = 21;
 
@@ -68,25 +45,25 @@ public static class BaseTaskEsFields
             ["processPartitionId"] = Keyword("processPartitionId"),
 
             // [ElasticMatchTermKeyword] – identyfikatory (w GraphQL tylko dokładne dopasowanie)
-            ["processId"]          = TextKw("processId"),
-            ["moduleId"]           = TextKw("moduleId"),
-            ["handledBy"]          = TextKw("handledBy"),
-            ["finishedBy"]         = TextKw("finishedBy"),
+            ["processId"]          = TextWithKeyword("processId"),
+            ["moduleId"]           = TextWithKeyword("moduleId"),
+            ["handledBy"]          = TextWithKeyword("handledBy"),
+            ["finishedBy"]         = TextWithKeyword("finishedBy"),
 
             // [ElasticMatchTermKeyword] – nazwy (w GraphQL także contains/startsWith)
-            ["processName"]        = TextKw("processName"),
-            ["moduleName"]         = TextKw("moduleName"),
-            ["currentStepName"]    = TextKw("currentStepName"),
-            ["handledByName"]      = TextKw("handledByName"),
-            ["finishedByName"]     = TextKw("finishedByName"),
+            ["processName"]        = TextWithKeyword("processName"),
+            ["moduleName"]         = TextWithKeyword("moduleName"),
+            ["currentStepName"]    = TextWithKeyword("currentStepName"),
+            ["handledByName"]      = TextWithKeyword("handledByName"),
+            ["finishedByName"]     = TextWithKeyword("finishedByName"),
 
             // [ElasticTermsKeyword]
             ["workflowId"]         = Keyword("workflowId"),
             ["participants"]       = Keyword("participants"),   // tablica
 
             // string bez atrybutu (mapping dynamiczny)
-            ["parentWorkflowId"]   = TextKw("parentWorkflowId"),
-            ["keywords"]           = TextKw("keywords"),        // tablica
+            ["parentWorkflowId"]   = TextWithKeyword("parentWorkflowId"),
+            ["keywords"]           = TextWithKeyword("keywords"),        // tablica
 
             // short / int
             ["state"]              = Number("state"),
@@ -112,7 +89,7 @@ public static class BaseTaskEsFields
         for (var i = 0; i < SlotCount; i++)
         {
             var slot = $"slots.s{i}";
-            map[$"{slot}.stringValue"] = TextKw($"{slot}.stringValue");
+            map[$"{slot}.stringValue"] = TextWithKeyword($"{slot}.stringValue");
             map[$"{slot}.dateValue"]   = Date($"{slot}.dateValue");
             map[$"{slot}.numberValue"] = Number($"{slot}.numberValue");
             map[$"{slot}.boolValue"]   = Bool($"{slot}.boolValue");
@@ -123,4 +100,11 @@ public static class BaseTaskEsFields
 
     /// <summary>Unikalny klucz dokładany na końcu sortowania (wymagany przez search_after).</summary>
     public static string TieBreakerField => Map["id"].ExactPath;
+
+    /// <summary>Definicja wyszukiwania używana przez resolver. Musi być po Map (kolejność inicjalizacji).</summary>
+    public static readonly EsSearchDefinition<BaseTaskDocument> Search = new(
+        IndexName,
+        Map,
+        defaultSort: new EsSortSpec("taskCreatedAt", Descending: true),
+        tieBreakerField: TieBreakerField);
 }

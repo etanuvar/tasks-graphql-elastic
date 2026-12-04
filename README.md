@@ -48,6 +48,18 @@ HotChocolate GraphQL endpoint that lists tasks from Elasticsearch (NEST 7.x) wit
 To expose another document type: add a field map + `EsSearchDefinition<T>`, filter/sort input
 types, and a resolver that calls `EsConnectionSearch.ExecuteAsync`.
 
+## Tests
+
+`Tests/` – NUnit + FluentAssertions
+
+- `BaseTaskQueriesTests` – runs the `tasks` query through a real HotChocolate executor against a
+  NEST client on `InMemoryConnection`; asserts on the JSON sent to Elasticsearch and on the GraphQL result
+  (permission query always applied, filters, sorting, cursors, backward paging, error cases).
+- `ElasticFilterTranslatorTests`, `ElasticSortTranslatorTests` – unit tests of the translators.
+
+Test project packages: `NUnit`, `NUnit3TestAdapter`, `Microsoft.NET.Test.Sdk`, `FluentAssertions`,
+`HotChocolate.AspNetCore.Authorization`, `HotChocolate.Data` (same version as the API), `NEST`.
+
 Not compiled as-is: written against the HotChocolate 13–15 API surface; check the
 `Connection<T>` constructor and `ToDictionary()` / `ToList()` shapes for your version.
 

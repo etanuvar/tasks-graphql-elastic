@@ -15,8 +15,9 @@ using Tasks.GraphQL.Elastic.Paging;
 
 namespace Tasks.GraphQL;
 
-[ExtendObjectType(OperationTypeNames.Query)]
-public sealed class BaseTaskQueries
+// Source generator HotChocolate (HotChocolate.Types.Analyzers): rejestrowane przez .AddTypes().
+[QueryType]
+public static partial class BaseTaskQueries
 {
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 100;
@@ -26,7 +27,7 @@ public sealed class BaseTaskQueries
     [UsePaging(IncludeTotalCount = true, DefaultPageSize = DefaultPageSize, MaxPageSize = MaxPageSize)]
     [UseFiltering(typeof(BaseTaskFilterInputType))]
     [UseSorting(typeof(BaseTaskSortInputType))]
-    public async Task<Connection<BaseTaskDocument>> GetTasks(
+    public static async Task<Connection<BaseTaskDocument>> GetTasks(
         IResolverContext context,
         IFilterContext filter,
         ISortingContext sorting,

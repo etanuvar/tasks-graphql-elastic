@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
+using System.Text;
 using HotChocolate;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace Tasks.GraphQL.Elastic.Paging;
 
@@ -12,12 +14,24 @@ namespace Tasks.GraphQL.Elastic.Paging;
 /// </summary>
 internal static class EsCursor
 {
-    private sealed record Payload(string S, object?[] V);
+    // DateParseHandling.None: wartość sortowania keyword wyglądająca jak data ma zostać stringiem.
+    private static readonly JsonSerializerSettings Settings = new()
+    {
+        DateParseHandling = DateParseHandling.None,
+        NullValueHandling = NullValueHandling.Include
+    };
+
+    private sealed class Payload
+    {
+        [JsonProperty("s")] public string? SortFingerprint { get; set; }
+        [JsonProperty("v")] public object?[]? Values { get; set; }
+    }
 
     public static string Encode(string sortFingerprint, IEnumerable<object?> sortValues)
     {
-        var json = JsonSerializer.SerializeToUtf8Bytes(new Payload(sortFingerprint, sortValues.ToArray()));
-        return Convert.ToBase64String(json).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var payload = new Payload { SortFingerprint = sortFingerprint, Values = sortValues.ToArray() };
+        var bytes = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(payload, Settings));
+        return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
     public static List<object?> Decode(string cursor, string expectedFingerprint)
@@ -27,30 +41,20 @@ internal static class EsCursor
         {
             var b64 = cursor.Replace('-', '+').Replace('_', '/');
             b64 = b64.PadRight(b64.Length + (4 - b64.Length % 4) % 4, '=');
-            payload = JsonSerializer.Deserialize<Payload>(Convert.FromBase64String(b64));
+            var json = Encoding.UTF8.GetString(Convert.FromBase64String(b64));
+            payload = JsonConvert.DeserializeObject<Payload>(json, Settings);
         }
         catch (Exception)
         {
             throw Error("The cursor is invalid.");
         }
 
-        if (payload is null || payload.S != expectedFingerprint)
+        if (payload?.Values is null || payload.SortFingerprint != expectedFingerprint)
             throw Error("The cursor does not match the current sort order.");
 
-        // System.Text.Json zwraca JsonElement — NEST musi dostać prymitywy.
-        return payload.V.Select(v => v is JsonElement e ? FromJson(e) : v).ToList();
+        // Newtonsoft zwraca prymitywy (long/double/string/bool) — tylko obiekty/tablice są niedozwolone.
+        return payload.Values.Select(v => v is JToken ? throw Error("The cursor is invalid.") : v).ToList();
     }
-
-    private static object? FromJson(JsonElement e) => e.ValueKind switch
-    {
-        JsonValueKind.Null or JsonValueKind.Undefined => null,
-        JsonValueKind.String => e.GetString(),
-        JsonValueKind.True => true,
-        JsonValueKind.False => false,
-        JsonValueKind.Number when e.TryGetInt64(out var l) => l,   // daty ES zwraca jako epoch millis (long)
-        JsonValueKind.Number => e.GetDouble(),
-        _ => throw Error("The cursor is invalid.")
-    };
 
     private static GraphQLException Error(string message) =>
         GraphQLErrors.Create(message, "INVALID_CURSOR");

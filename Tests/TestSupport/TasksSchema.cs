@@ -1,9 +1,9 @@
 using System.Linq;
 using System.Security.Claims;
-using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using HotChocolate.Execution;
 using Microsoft.Extensions.DependencyInjection;
+using Newtonsoft.Json.Linq;
 using Tasks.GraphQL.Elastic;
 
 namespace Tasks.GraphQL.Tests.TestSupport;
@@ -45,22 +45,22 @@ public sealed class TasksSchema
             .Build();
 
         var result = await Executor.ExecuteAsync(request);
-        return new GraphQLResult(JsonNode.Parse(result.ToJson())!);
+        return new GraphQLResult(Json.Parse(result.ToJson()));
     }
 }
 
 /// <summary>Wynik GraphQL jako JSON + skróty do błędów.</summary>
-public sealed record GraphQLResult(JsonNode Json)
+public sealed record GraphQLResult(JToken Json)
 {
-    public JsonNode? Data => Json["data"];
+    public JToken? Data => Json["data"];
 
-    public JsonArray Errors => Json["errors"]?.AsArray() ?? new JsonArray();
+    public JArray Errors => Json["errors"] as JArray ?? new JArray();
 
     public string?[] ErrorCodes => Errors
-        .Select(e => e?["extensions"]?["code"]?.GetValue<string>())
+        .Select(e => e.At("extensions/code")?.Value<string>())
         .ToArray();
 
-    public JsonNode? Tasks => Data?["tasks"];
+    public JToken? Tasks => Data.At("tasks");
 }
 
 public static class TestUsers

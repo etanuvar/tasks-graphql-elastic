@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
+using Newtonsoft.Json.Linq;
 using HotChocolate.Types;
 using NUnit.Framework;
 using Tasks.GraphQL.Tests.TestSupport;
@@ -65,7 +66,7 @@ public sealed class BaseTaskQueriesTests
 
         result.Errors.Should().BeEmpty();
         var query = elastic.LastSearchRequest.At("query");
-        query.At("terms/participants.keyword/0")!.GetValue<string>().Should().Be(FakeBackendSearch.UserId);
+        query.At("terms/participants.keyword/0")!.Value<string>().Should().Be(FakeBackendSearch.UserId);
         query.At("bool").Should().BeNull();
     }
 
@@ -79,10 +80,10 @@ public sealed class BaseTaskQueriesTests
             { tasks(where: { processName: { eq: "Kredyt" } }) { nodes { id } } }
             """);
 
-        var filter = elastic.LastSearchRequest.At("query/bool/filter")!.AsArray();
+        var filter = (JArray)elastic.LastSearchRequest.At("query/bool/filter")!;
         filter.Should().HaveCount(2);
-        filter.At("0/terms/participants.keyword/0")!.GetValue<string>().Should().Be(FakeBackendSearch.UserId);
-        filter.At("1/term/processName.keyword/value")!.GetValue<string>().Should().Be("Kredyt");
+        filter.At("0/terms/participants.keyword/0")!.Value<string>().Should().Be(FakeBackendSearch.UserId);
+        filter.At("1/term/processName.keyword/value")!.Value<string>().Should().Be("Kredyt");
     }
 
     [Test]
@@ -95,10 +96,10 @@ public sealed class BaseTaskQueriesTests
             { tasks(where: { or: [{ priority: { gte: 5 } }, { handledBy: { eq: null } }] }) { nodes { id } } }
             """);
 
-        var filter = elastic.LastSearchRequest.At("query/bool/filter")!.AsArray();
+        var filter = (JArray)elastic.LastSearchRequest.At("query/bool/filter")!;
         filter.Should().HaveCount(2, "backend query and client query must be AND-ed siblings");
         filter.At("0/terms").Should().NotBeNull();
-        filter.At("1/bool/should")!.AsArray().Should().HaveCount(2);
+        ((JArray)filter.At("1/bool/should")!).Should().HaveCount(2);
         filter.At("1/bool/minimum_should_match")!.ToString().Should().Be("1");
     }
 
@@ -118,8 +119,8 @@ public sealed class BaseTaskQueriesTests
             """);
 
         var clientFilter = elastic.LastSearchRequest.At("query/bool/filter/1");
-        clientFilter.FindProperty("slots.s3.numberValue").At("gte")!.GetValue<double>().Should().Be(10000);
-        clientFilter.FindProperty("term").At("participants.keyword/value")!.GetValue<string>()
+        clientFilter.FindProperty("slots.s3.numberValue").At("gte")!.Value<double>().Should().Be(10000);
+        clientFilter.FindProperty("term").At("participants.keyword/value")!.Value<string>()
             .Should().Be("jan.kowalski");
     }
 
@@ -148,9 +149,9 @@ public sealed class BaseTaskQueriesTests
         await schema.ExecuteAsync("{ tasks { nodes { id } } }");
 
         var request = elastic.LastSearchRequest;
-        request.At("sort/0/taskCreatedAt/order")!.GetValue<string>().Should().Be("desc");
-        request.At("sort/1/id.keyword/order")!.GetValue<string>().Should().Be("asc");
-        request.At("sort")!.AsArray().Should().HaveCount(2);
+        request.At("sort/0/taskCreatedAt/order")!.Value<string>().Should().Be("desc");
+        request.At("sort/1/id.keyword/order")!.Value<string>().Should().Be("asc");
+        ((JArray)request.At("sort")!).Should().HaveCount(2);
     }
 
     [Test]
@@ -163,11 +164,11 @@ public sealed class BaseTaskQueriesTests
             { tasks(order: [{ priority: DESC }, { processName: ASC }]) { nodes { id } } }
             """);
 
-        var sort = elastic.LastSearchRequest.At("sort")!.AsArray();
+        var sort = (JArray)elastic.LastSearchRequest.At("sort")!;
         sort.Should().HaveCount(3);
-        sort.At("0/priority/order")!.GetValue<string>().Should().Be("desc");
-        sort.At("1/processName.keyword/order")!.GetValue<string>().Should().Be("asc");
-        sort.At("2/id.keyword/order")!.GetValue<string>().Should().Be("asc");
+        sort.At("0/priority/order")!.Value<string>().Should().Be("desc");
+        sort.At("1/processName.keyword/order")!.Value<string>().Should().Be("asc");
+        sort.At("2/id.keyword/order")!.Value<string>().Should().Be("asc");
     }
 
     // ---------- paginacja ----------
@@ -189,16 +190,16 @@ public sealed class BaseTaskQueriesTests
             """);
 
         result.Errors.Should().BeEmpty();
-        elastic.LastSearchRequest.At("size")!.GetValue<int>().Should().Be(3);
-        elastic.LastSearchRequest.At("track_total_hits")!.GetValue<bool>().Should().BeTrue();
+        elastic.LastSearchRequest.At("size")!.Value<int>().Should().Be(3);
+        elastic.LastSearchRequest.At("track_total_hits")!.Value<bool>().Should().BeTrue();
 
         var tasks = result.Tasks;
-        tasks.At("totalCount")!.GetValue<int>().Should().Be(42);
-        tasks.At("nodes")!.AsArray().Select(n => n.At("processName")!.GetValue<string>())
+        tasks.At("totalCount")!.Value<int>().Should().Be(42);
+        ((JArray)tasks.At("nodes")!).Select(n => n.At("processName")!.Value<string>())
             .Should().Equal("Proces 1", "Proces 2");
-        tasks.At("pageInfo/hasNextPage")!.GetValue<bool>().Should().BeTrue();
-        tasks.At("pageInfo/hasPreviousPage")!.GetValue<bool>().Should().BeFalse();
-        tasks.At("pageInfo/endCursor")!.GetValue<string>().Should().NotBeNullOrEmpty();
+        tasks.At("pageInfo/hasNextPage")!.Value<bool>().Should().BeTrue();
+        tasks.At("pageInfo/hasPreviousPage")!.Value<bool>().Should().BeFalse();
+        tasks.At("pageInfo/endCursor")!.Value<string>().Should().NotBeNullOrEmpty();
     }
 
     [Test]
@@ -209,8 +210,8 @@ public sealed class BaseTaskQueriesTests
 
         var result = await schema.ExecuteAsync("{ tasks(first: 2) { pageInfo { hasNextPage } nodes { id } } }");
 
-        result.Tasks.At("nodes")!.AsArray().Should().HaveCount(2);
-        result.Tasks.At("pageInfo/hasNextPage")!.GetValue<bool>().Should().BeFalse();
+        ((JArray)result.Tasks.At("nodes")!).Should().HaveCount(2);
+        result.Tasks.At("pageInfo/hasNextPage")!.Value<bool>().Should().BeFalse();
     }
 
     [Test]
@@ -220,16 +221,16 @@ public sealed class BaseTaskQueriesTests
         var schema = await TasksSchema.CreateAsync(elastic);
 
         var firstPage = await schema.ExecuteAsync("{ tasks(first: 2) { pageInfo { endCursor } } }");
-        var endCursor = firstPage.Tasks.At("pageInfo/endCursor")!.GetValue<string>();
+        var endCursor = firstPage.Tasks.At("pageInfo/endCursor")!.Value<string>();
 
         var secondPage = await schema.ExecuteAsync(
             $$"""{ tasks(first: 2, after: "{{endCursor}}") { pageInfo { hasPreviousPage } } }""");
 
         secondPage.Errors.Should().BeEmpty();
-        var searchAfter = elastic.LastSearchRequest.At("search_after")!.AsArray();
-        searchAfter.At("0")!.GetValue<long>().Should().Be(1_700_000_000_002L);   // sort values Hit(2)
-        searchAfter.At("1")!.GetValue<string>().Should().Be("id-2");
-        secondPage.Tasks.At("pageInfo/hasPreviousPage")!.GetValue<bool>().Should().BeTrue();
+        var searchAfter = (JArray)elastic.LastSearchRequest.At("search_after")!;
+        searchAfter.At("0")!.Value<long>().Should().Be(1_700_000_000_002L);   // sort values Hit(2)
+        searchAfter.At("1")!.Value<string>().Should().Be("id-2");
+        secondPage.Tasks.At("pageInfo/hasPreviousPage")!.Value<bool>().Should().BeTrue();
     }
 
     [Test]
@@ -239,7 +240,7 @@ public sealed class BaseTaskQueriesTests
         var schema = await TasksSchema.CreateAsync(elastic);
 
         var firstPage = await schema.ExecuteAsync("{ tasks(first: 2) { pageInfo { endCursor } } }");
-        var endCursor = firstPage.Tasks.At("pageInfo/endCursor")!.GetValue<string>();
+        var endCursor = firstPage.Tasks.At("pageInfo/endCursor")!.Value<string>();
 
         var result = await schema.ExecuteAsync(
             $$"""{ tasks(first: 2, after: "{{endCursor}}", order: [{ priority: DESC }]) { nodes { id } } }""");
@@ -273,14 +274,14 @@ public sealed class BaseTaskQueriesTests
 
         result.Errors.Should().BeEmpty();
         var request = elastic.LastSearchRequest;
-        request.At("sort/0/taskCreatedAt/order")!.GetValue<string>().Should().Be("asc");
-        request.At("sort/0/taskCreatedAt/missing")!.GetValue<string>().Should().Be("_first");
-        request.At("sort/1/id.keyword/order")!.GetValue<string>().Should().Be("desc");
+        request.At("sort/0/taskCreatedAt/order")!.Value<string>().Should().Be("asc");
+        request.At("sort/0/taskCreatedAt/missing")!.Value<string>().Should().Be("_first");
+        request.At("sort/1/id.keyword/order")!.Value<string>().Should().Be("desc");
 
-        result.Tasks.At("nodes")!.AsArray().Select(n => n.At("processName")!.GetValue<string>())
+        ((JArray)result.Tasks.At("nodes")!).Select(n => n.At("processName")!.Value<string>())
             .Should().Equal("Proces 2", "Proces 3");
-        result.Tasks.At("pageInfo/hasPreviousPage")!.GetValue<bool>().Should().BeTrue();
-        result.Tasks.At("pageInfo/hasNextPage")!.GetValue<bool>().Should().BeFalse();
+        result.Tasks.At("pageInfo/hasPreviousPage")!.Value<bool>().Should().BeTrue();
+        result.Tasks.At("pageInfo/hasNextPage")!.Value<bool>().Should().BeFalse();
     }
 
     [Test]

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json.Nodes;
 using Elasticsearch.Net;
 using FluentAssertions;
+using Newtonsoft.Json.Linq;
 using HotChocolate;
 using Nest;
 using NUnit.Framework;
@@ -25,11 +25,11 @@ public sealed class ElasticFilterTranslatorTests
     private static Dictionary<string, object?> Where(string field, string op, object? value) =>
         new() { [field] = new Dictionary<string, object?> { [op] = value } };
 
-    private static JsonNode Translate(Dictionary<string, object?> where)
+    private static JToken Translate(Dictionary<string, object?> where)
     {
         var query = Translator.Translate(where);
         query.Should().NotBeNull();
-        return JsonNode.Parse(Client.RequestResponseSerializer.SerializeToString(query))!;
+        return Json.Parse(Client.RequestResponseSerializer.SerializeToString(query));
     }
 
     private static string Code(Action act) =>
@@ -47,7 +47,7 @@ public sealed class ElasticFilterTranslatorTests
     {
         var json = Translate(Where("processName", "eq", "Kredyt"));
 
-        json.At("term/processName.keyword/value")!.GetValue<string>().Should().Be("Kredyt");
+        json.At("term/processName.keyword/value")!.Value<string>().Should().Be("Kredyt");
     }
 
     [Test]
@@ -55,7 +55,7 @@ public sealed class ElasticFilterTranslatorTests
     {
         var json = Translate(Where("finishedAt", "eq", null));
 
-        json.At("bool/must_not/0/exists/field")!.GetValue<string>().Should().Be("finishedAt");
+        json.At("bool/must_not/0/exists/field")!.Value<string>().Should().Be("finishedAt");
     }
 
     [Test]
@@ -63,7 +63,7 @@ public sealed class ElasticFilterTranslatorTests
     {
         var json = Translate(Where("state", "neq", (short)3));
 
-        json.At("bool/must_not/0/term/state/value")!.GetValue<int>().Should().Be(3);
+        json.At("bool/must_not/0/term/state/value")!.Value<int>().Should().Be(3);
     }
 
     [Test]
@@ -72,8 +72,8 @@ public sealed class ElasticFilterTranslatorTests
         var json = Translate(Where("processName", "contains", "50*% rabat?"));
 
         var wildcard = json.At("wildcard/processName.keyword")!;
-        wildcard.At("value")!.GetValue<string>().Should().Be(@"*50\*% rabat\?*");
-        wildcard.At("case_insensitive")!.GetValue<bool>().Should().BeTrue();
+        wildcard.At("value")!.Value<string>().Should().Be(@"*50\*% rabat\?*");
+        wildcard.At("case_insensitive")!.Value<bool>().Should().BeTrue();
     }
 
     [Test]
@@ -81,8 +81,8 @@ public sealed class ElasticFilterTranslatorTests
     {
         var json = Translate(Where("moduleName", "startsWith", "kre"));
 
-        json.At("prefix/moduleName.keyword/value")!.GetValue<string>().Should().Be("kre");
-        json.At("prefix/moduleName.keyword/case_insensitive")!.GetValue<bool>().Should().BeTrue();
+        json.At("prefix/moduleName.keyword/value")!.Value<string>().Should().Be("kre");
+        json.At("prefix/moduleName.keyword/case_insensitive")!.Value<bool>().Should().BeTrue();
     }
 
     [Test]
@@ -92,7 +92,7 @@ public sealed class ElasticFilterTranslatorTests
 
         var json = Translate(Where("instanceId", "in", new List<object?> { id }));
 
-        json.At("terms/instanceId.keyword/0")!.GetValue<string>().Should().Be("0731eda5-b9e5-48dc-adcf-93ad83060d03");
+        json.At("terms/instanceId.keyword/0")!.Value<string>().Should().Be("0731eda5-b9e5-48dc-adcf-93ad83060d03");
     }
 
     [Test]
@@ -118,7 +118,7 @@ public sealed class ElasticFilterTranslatorTests
 
         var json = Translate(Where("taskCreatedAt", "gte", unspecified));
 
-        json.At("range/taskCreatedAt/gte")!.GetValue<string>().Should().StartWith("2026-11-01T00:00:00");
+        json.At("range/taskCreatedAt/gte")!.Value<string>().Should().StartWith("2026-11-01T00:00:00");
     }
 
     [Test]
@@ -126,7 +126,7 @@ public sealed class ElasticFilterTranslatorTests
     {
         var json = Translate(Where("priority", "ngt", 5));
 
-        json.At("bool/must_not/0/range/priority/gt")!.GetValue<double>().Should().Be(5);
+        json.At("bool/must_not/0/range/priority/gt")!.Value<double>().Should().Be(5);
     }
 
     [Test]
@@ -145,7 +145,7 @@ public sealed class ElasticFilterTranslatorTests
 
         var json = Translate(where);
 
-        json.At("term/slots.s7.boolValue/value")!.GetValue<bool>().Should().BeTrue();
+        json.At("term/slots.s7.boolValue/value")!.Value<bool>().Should().BeTrue();
     }
 
     [Test]
@@ -183,8 +183,8 @@ public sealed class ElasticFilterTranslatorTests
             }
         });
 
-        some.At("term/participants.keyword/value")!.GetValue<string>().Should().Be("jan");
-        none.At("bool/must_not/0/term/participants.keyword/value")!.GetValue<string>().Should().Be("jan");
+        some.At("term/participants.keyword/value")!.Value<string>().Should().Be("jan");
+        none.At("bool/must_not/0/term/participants.keyword/value")!.Value<string>().Should().Be("jan");
     }
 
     [Test]
@@ -216,10 +216,10 @@ public sealed class ElasticFilterTranslatorTests
 
         var json = Translate(where);
 
-        var filter = json.At("bool/filter")!.AsArray();
+        var filter = (JArray)json.At("bool/filter")!;
         filter.Should().HaveCount(2);
-        filter.At("0/bool/should")!.AsArray().Should().HaveCount(2);
-        filter.At("1/term/state/value")!.GetValue<int>().Should().Be(1);
+        ((JArray)filter.At("0/bool/should")!).Should().HaveCount(2);
+        filter.At("1/term/state/value")!.Value<int>().Should().Be(1);
     }
 
     [Test]

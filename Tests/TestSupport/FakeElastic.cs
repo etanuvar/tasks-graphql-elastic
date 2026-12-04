@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text;
 using Elasticsearch.Net;
 using Nest;
+using Nest.JsonNetSerializer;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace Tasks.GraphQL.Tests.TestSupport;
 
@@ -15,27 +17,29 @@ public sealed record FakeHit(Guid Id, string ProcessName, int Priority, DateTime
 /// <summary>
 /// IElasticClient na InMemoryConnection: zawsze zwraca przygotowaną odpowiedź
 /// i zapamiętuje body każdego wysłanego _search (do asercji na zapytaniu).
+/// Dokumenty (_source) są (de)serializowane przez JsonNetSerializer, jak w aplikacji.
 /// </summary>
 public sealed class FakeElastic
 {
     public const string Index = "basic_basetask";
 
-    private readonly List<JsonNode> _searchRequests = new();
+    private readonly List<JToken> _searchRequests = new();
 
     private FakeElastic(object responseBody, int statusCode)
     {
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(responseBody);
+        var bytes = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(responseBody));
 
         var settings = new ConnectionSettings(
                 new SingleNodeConnectionPool(new Uri("http://localhost:9200")),
-                new InMemoryConnection(bytes, statusCode))
+                new InMemoryConnection(bytes, statusCode),
+                JsonNetSerializer.Default)
             .DisableDirectStreaming() // potrzebne, żeby RequestBodyInBytes było dostępne
             .OnRequestCompleted(call =>
             {
                 if (call.Uri.AbsolutePath.EndsWith("/_search", StringComparison.Ordinal)
                     && call.RequestBodyInBytes is { Length: > 0 } body)
                 {
-                    _searchRequests.Add(JsonNode.Parse(body)!);
+                    _searchRequests.Add(Json.Parse(Encoding.UTF8.GetString(body)));
                 }
             });
 
@@ -45,9 +49,9 @@ public sealed class FakeElastic
     public IElasticClient Client { get; }
 
     /// <summary>Body wszystkich wysłanych zapytań _search, w kolejności.</summary>
-    public IReadOnlyList<JsonNode> SearchRequests => _searchRequests;
+    public IReadOnlyList<JToken> SearchRequests => _searchRequests;
 
-    public JsonNode LastSearchRequest => _searchRequests[^1];
+    public JToken LastSearchRequest => _searchRequests[^1];
 
     public static FakeElastic WithHits(long total, params FakeHit[] hits) => new(SearchResponse(total, hits), 200);
 

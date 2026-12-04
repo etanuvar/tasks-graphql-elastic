@@ -58,7 +58,8 @@ types, and a resolver that calls `EsConnectionSearch.ExecuteAsync`.
 - `ElasticFilterTranslatorTests`, `ElasticSortTranslatorTests` – unit tests of the translators.
 
 Test project packages: `NUnit`, `NUnit3TestAdapter`, `Microsoft.NET.Test.Sdk`, `FluentAssertions`,
-`HotChocolate.AspNetCore.Authorization`, `HotChocolate.Data` (same version as the API), `NEST`.
+`HotChocolate.AspNetCore.Authorization`, `HotChocolate.Data` (same version as the API), `NEST`,
+`NEST.JsonNetSerializer`, `Newtonsoft.Json`. JSON in tests and in the cursor is handled with Newtonsoft.Json.
 
 Not compiled as-is: written against the HotChocolate 13–15 API surface; check the
 `Connection<T>` constructor and `ToDictionary()` / `ToList()` shapes for your version.

@@ -6,7 +6,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Tasks.GraphQL.Tests.TestSupport;
 
-public static class Json
+public static class JTokenParser
 {
     /// <summary>
     /// Parsowanie bez zamiany stringów na DateTime (domyślne zachowanie JToken.Parse),

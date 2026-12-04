@@ -45,7 +45,7 @@ public sealed class TasksSchema
             .Build();
 
         var result = await Executor.ExecuteAsync(request);
-        return new GraphQLResult(Json.Parse(result.ToJson()));
+        return new GraphQLResult(JTokenParser.Parse(result.ToJson()));
     }
 }
 

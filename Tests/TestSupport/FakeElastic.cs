@@ -39,7 +39,7 @@ public sealed class FakeElastic
                 if (call.Uri.AbsolutePath.EndsWith("/_search", StringComparison.Ordinal)
                     && call.RequestBodyInBytes is { Length: > 0 } body)
                 {
-                    _searchRequests.Add(Json.Parse(Encoding.UTF8.GetString(body)));
+                    _searchRequests.Add(JTokenParser.Parse(Encoding.UTF8.GetString(body)));
                 }
             });
 

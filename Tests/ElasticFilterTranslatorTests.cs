@@ -29,7 +29,7 @@ public sealed class ElasticFilterTranslatorTests
     {
         var query = Translator.Translate(where);
         query.Should().NotBeNull();
-        return Json.Parse(Client.RequestResponseSerializer.SerializeToString(query));
+        return JTokenParser.Parse(Client.RequestResponseSerializer.SerializeToString(query));
     }
 
     private static string Code(Action act) =>

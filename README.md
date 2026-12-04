@@ -61,6 +61,19 @@ Test project packages: `NUnit`, `NUnit3TestAdapter`, `Microsoft.NET.Test.Sdk`, `
 `HotChocolate.AspNetCore.Authorization`, `HotChocolate.Data` (same version as the API), `NEST`,
 `NEST.JsonNetSerializer`, `Newtonsoft.Json`. JSON in tests and in the cursor is handled with Newtonsoft.Json.
 
+## Integration/
+
+Variant used in the host project, where the backend `SearchRequest` comes from
+`IBaseTasksElasticProvider` driven by `BaseTaskQueryDto` (list type, search term):
+
+- `BaseTasksQuery.cs` – resolver whose logic lives in `SearchTasks` (`[GraphQLIgnore]`), callable without
+  HotChocolate contexts; `GetTasks` only collects `where` / `order` / paging and delegates.
+- `BaseTaskSearchTests.cs` – NUnit integration tests calling `BaseTasksQuery.SearchTasks` on the host's
+  `ApiTestBase` / `TestApp` (real DI and Elasticsearch): paging, cursors, sorting, filtering, permissions.
+  Data-dependent tests use `Assume` and end as Inconclusive when there is not enough data.
+
+These files depend on types from the host project and are not meant to compile on their own.
+
 Not compiled as-is: written against the HotChocolate 13–15 API surface; check the
 `Connection<T>` constructor and `ToDictionary()` / `ToList()` shapes for your version.
 

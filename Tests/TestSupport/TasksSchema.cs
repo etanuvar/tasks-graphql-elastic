@@ -27,11 +27,7 @@ public sealed class TasksSchema
             .AddSingleton<EsConnectionSearch>()
             .AddSingleton<IBaseTaskSearchRequestFactory>(backend ?? new FakeBackendSearch())
             .AddGraphQL()
-            .AddAuthorization()                       // HotChocolate.AspNetCore.Authorization
-            .AddQueryType()
-            .AddTypeExtension<BaseTaskQueries>()
-            .AddFiltering()
-            .AddSorting()
+            .AddTasksSchema()                         // ta sama konfiguracja co w Program.cs
             .BuildRequestExecutorAsync();
 
         return new TasksSchema(executor);

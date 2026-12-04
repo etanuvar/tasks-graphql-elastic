@@ -9,11 +9,7 @@ builder.Services
 
 builder.Services
     .AddGraphQLServer()
-    .AddAuthorization()            // HotChocolate.AspNetCore.Authorization
-    .AddQueryType()
-    .AddTypeExtension<BaseTaskQueries>()
-    .AddFiltering()                // generuje typy wejściowe; aplikację robi nasz translator
-    .AddSorting();
+    .AddTasksSchema();             // ta sama konfiguracja schematu co w testach
 
 // app.UseAuthentication(); app.UseAuthorization();
 // app.MapGraphQL();

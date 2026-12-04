@@ -36,14 +36,14 @@ public sealed class ElasticFilterTranslatorTests
         act.Should().Throw<GraphQLException>().Which.Errors.Single().Code!;
 
     [Test]
-    public void Empty_or_missing_where_produces_no_query()
+    public void Emptyormissingwhereproducesnoquery()
     {
         Translator.Translate(null).Should().BeNull();
         Translator.Translate(new Dictionary<string, object?>()).Should().BeNull();
     }
 
     [Test]
-    public void Eq_on_text_field_uses_keyword_sub_field()
+    public void Eqontextfielduseskeywordsubfield()
     {
         var json = Translate(Where("processName", "eq", "Kredyt"));
 
@@ -51,7 +51,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void Eq_null_means_field_does_not_exist()
+    public void Eqnullmeansfielddoesnotexist()
     {
         var json = Translate(Where("finishedAt", "eq", null));
 
@@ -59,7 +59,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void Neq_wraps_term_in_must_not()
+    public void Neqwrapsterminmustnot()
     {
         var json = Translate(Where("state", "neq", (short)3));
 
@@ -67,7 +67,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void Contains_is_case_insensitive_wildcard_with_escaped_special_characters()
+    public void Containsiscaseinsensitivewildcardwithescapedspecialcharacters()
     {
         var json = Translate(Where("processName", "contains", "50*% rabat?"));
 
@@ -77,7 +77,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void StartsWith_is_case_insensitive_prefix()
+    public void StartsWithiscaseinsensitiveprefix()
     {
         var json = Translate(Where("moduleName", "startsWith", "kre"));
 
@@ -86,7 +86,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void In_with_guids_uses_lowercase_D_format()
+    public void InwithguidsuseslowercaseDformat()
     {
         var id = Guid.Parse("0731EDA5-B9E5-48DC-ADCF-93AD83060D03");
 
@@ -96,7 +96,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void In_with_empty_list_matches_nothing()
+    public void Inwithemptylistmatchesnothing()
     {
         var json = Translate(Where("status", "in", new List<object?>()));
 
@@ -104,7 +104,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void In_with_too_many_values_is_rejected()
+    public void Inwithtoomanyvaluesisrejected()
     {
         var values = Enumerable.Range(0, 1001).Cast<object?>().ToList();
 
@@ -112,7 +112,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void Date_comparison_is_a_range_query_in_utc()
+    public void Datecomparisonisarangequeryinutc()
     {
         var unspecified = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
@@ -122,7 +122,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void Negated_comparison_wraps_range_in_must_not()
+    public void Negatedcomparisonwrapsrangeinmustnot()
     {
         var json = Translate(Where("priority", "ngt", 5));
 
@@ -130,7 +130,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void Nested_slot_path_is_flattened_to_dotted_elasticsearch_field()
+    public void Nestedslotpathisflattenedtodottedelasticsearchfield()
     {
         var where = new Dictionary<string, object?>
         {
@@ -149,7 +149,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void Range_on_boolean_field_is_rejected()
+    public void Rangeonbooleanfieldisrejected()
     {
         var where = new Dictionary<string, object?>
         {
@@ -166,7 +166,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void List_some_and_none_are_term_and_negated_term()
+    public void Listsomeandnonearetermandnegatedterm()
     {
         var some = Translate(new Dictionary<string, object?>
         {
@@ -188,7 +188,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void List_all_is_not_supported()
+    public void Listallisnotsupported()
     {
         var where = new Dictionary<string, object?>
         {
@@ -202,7 +202,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void And_and_or_are_translated_to_bool_filter_and_should()
+    public void Andandoraretranslatedtoboolfilterandshould()
     {
         var where = new Dictionary<string, object?>
         {
@@ -223,7 +223,7 @@ public sealed class ElasticFilterTranslatorTests
     }
 
     [Test]
-    public void Field_outside_the_whitelist_is_rejected()
+    public void Fieldoutsidethewhitelistisrejected()
     {
         Code(() => Translator.Translate(Where("entitled", "eq", "admin"))).Should().Be("FILTER_NOT_SUPPORTED");
     }

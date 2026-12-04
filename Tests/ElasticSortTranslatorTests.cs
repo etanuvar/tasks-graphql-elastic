@@ -22,7 +22,7 @@ public sealed class ElasticSortTranslatorTests
         act.Should().Throw<GraphQLException>().Which.Errors.Single().Code!;
 
     [Test]
-    public void No_order_falls_back_to_default_sort_plus_tie_breaker()
+    public void Noorderfallsbacktodefaultsortplustiebreaker()
     {
         var specs = Translator.Translate(null);
 
@@ -32,7 +32,7 @@ public sealed class ElasticSortTranslatorTests
     }
 
     [Test]
-    public void Text_fields_are_sorted_by_keyword_sub_field_and_tie_breaker_is_appended()
+    public void Textfieldsaresortedbykeywordsubfieldandtiebreakerisappended()
     {
         var specs = Translator.Translate(Order(("priority", "DESC"), ("processName", "ASC")));
 
@@ -43,7 +43,7 @@ public sealed class ElasticSortTranslatorTests
     }
 
     [Test]
-    public void Tie_breaker_is_not_duplicated_when_already_requested()
+    public void Tiebreakerisnotduplicatedwhenalreadyrequested()
     {
         var specs = Translator.Translate(Order(("id", "DESC")));
 
@@ -51,7 +51,7 @@ public sealed class ElasticSortTranslatorTests
     }
 
     [Test]
-    public void Nested_slot_sort_uses_dotted_path()
+    public void Nestedslotsortusesdottedpath()
     {
         var order = new List<object?>
         {
@@ -68,7 +68,7 @@ public sealed class ElasticSortTranslatorTests
     }
 
     [Test]
-    public void Reverse_flips_direction_and_missing_placement()
+    public void Reverseflipsdirectionandmissingplacement()
     {
         var specs = Translator.Translate(Order(("priority", "DESC")));
 
@@ -83,7 +83,7 @@ public sealed class ElasticSortTranslatorTests
     }
 
     [Test]
-    public void Fingerprint_is_stable_for_the_same_sort_and_differs_for_another()
+    public void Fingerprintisstableforthesamesortanddiffersforanother()
     {
         var a = ElasticSortTranslator.Fingerprint(Translator.Translate(Order(("priority", "DESC"))));
         var b = ElasticSortTranslator.Fingerprint(Translator.Translate(Order(("priority", "DESC"))));
@@ -94,13 +94,13 @@ public sealed class ElasticSortTranslatorTests
     }
 
     [Test]
-    public void Unknown_direction_is_rejected()
+    public void Unknowndirectionisrejected()
     {
         Code(() => Translator.Translate(Order(("priority", "SIDEWAYS")))).Should().Be("SORT_NOT_SUPPORTED");
     }
 
     [Test]
-    public void Field_outside_the_whitelist_is_rejected()
+    public void Fieldoutsidethewhitelistisrejected()
     {
         Code(() => Translator.Translate(Order(("entitled", "ASC")))).Should().Be("SORT_NOT_SUPPORTED");
     }

@@ -31,7 +31,7 @@ public sealed class BaseTaskQueriesTests
     // ---------- schemat ----------
 
     [Test]
-    public async Task Schema_exposes_tasks_with_relay_paging_filtering_and_sorting_arguments()
+    public async Task Schemaexposestaskswithrelaypagingfilteringandsortingarguments()
     {
         var schema = await TasksSchema.CreateAsync(FakeElastic.Empty());
 
@@ -41,7 +41,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task Filter_input_exposes_whitelisted_fields_only()
+    public async Task Filterinputexposeswhitelistedfieldsonly()
     {
         var schema = await TasksSchema.CreateAsync(FakeElastic.Empty());
 
@@ -57,7 +57,7 @@ public sealed class BaseTaskQueriesTests
     // ---------- filtr backendu + filtr klienta ----------
 
     [Test]
-    public async Task Without_where_only_the_backend_permission_query_is_sent()
+    public async Task Withoutwhereonlythebackendpermissionqueryissent()
     {
         var elastic = FakeElastic.Empty();
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -71,7 +71,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task Client_filter_is_combined_with_backend_query_in_filter_context()
+    public async Task Clientfilteriscombinedwithbackendqueryinfiltercontext()
     {
         var elastic = FakeElastic.Empty();
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -87,7 +87,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task Client_or_cannot_widen_results_beyond_backend_query()
+    public async Task Clientorcannotwidenresultsbeyondbackendquery()
     {
         var elastic = FakeElastic.Empty();
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -104,7 +104,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task Slot_and_list_filters_are_translated_to_their_elasticsearch_paths()
+    public async Task Slotandlistfiltersaretranslatedtotheirelasticsearchpaths()
     {
         var elastic = FakeElastic.Empty();
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -125,7 +125,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task Filtering_on_a_field_outside_the_whitelist_is_rejected_before_querying_elasticsearch()
+    public async Task Filteringonafieldoutsidethewhitelistisrejectedbeforequeryingelasticsearch()
     {
         var elastic = FakeElastic.Empty();
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -141,7 +141,7 @@ public sealed class BaseTaskQueriesTests
     // ---------- sortowanie ----------
 
     [Test]
-    public async Task Default_sort_is_task_created_at_desc_with_id_tie_breaker()
+    public async Task Defaultsortistaskcreatedatdescwithidtiebreaker()
     {
         var elastic = FakeElastic.Empty();
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -155,7 +155,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task Order_argument_is_translated_and_tie_breaker_is_appended()
+    public async Task Orderargumentistranslatedandtiebreakerisappended()
     {
         var elastic = FakeElastic.Empty();
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -174,7 +174,7 @@ public sealed class BaseTaskQueriesTests
     // ---------- paginacja ----------
 
     [Test]
-    public async Task First_page_returns_page_size_items_and_reports_next_page()
+    public async Task Firstpagereturnspagesizeitemsandreportsnextpage()
     {
         var elastic = FakeElastic.WithHits(42, Hit(1), Hit(2), Hit(3)); // 3 = pageSize + 1
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -203,7 +203,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task Last_page_reports_no_next_page()
+    public async Task Lastpagereportsnonextpage()
     {
         var elastic = FakeElastic.WithHits(2, Hit(1), Hit(2));
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -215,7 +215,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task After_cursor_is_sent_as_search_after_with_the_sort_values_of_that_edge()
+    public async Task Aftercursorissentassearchafterwiththesortvaluesofthatedge()
     {
         var elastic = FakeElastic.WithHits(42, Hit(1), Hit(2), Hit(3));
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -234,7 +234,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task Cursor_from_a_different_sort_order_is_rejected()
+    public async Task Cursorfromadifferentsortorderisrejected()
     {
         var elastic = FakeElastic.WithHits(42, Hit(1), Hit(2), Hit(3));
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -250,7 +250,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task Garbage_cursor_is_rejected()
+    public async Task Garbagecursorisrejected()
     {
         var elastic = FakeElastic.Empty();
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -262,7 +262,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task Backward_paging_reverses_sort_for_elasticsearch_and_restores_order_in_result()
+    public async Task Backwardpagingreversessortforelasticsearchandrestoresorderinresult()
     {
         // ES dostaje odwrócone sortowanie, więc zwraca hity "od końca": 3, 2, 1.
         var elastic = FakeElastic.WithHits(42, Hit(3), Hit(2), Hit(1));
@@ -285,7 +285,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task First_and_last_together_are_rejected()
+    public async Task Firstandlasttogetherarerejected()
     {
         var elastic = FakeElastic.Empty();
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -301,7 +301,7 @@ public sealed class BaseTaskQueriesTests
     // ---------- bezpieczeństwo i błędy ----------
 
     [Test]
-    public async Task Anonymous_user_is_rejected_before_querying_elasticsearch()
+    public async Task Anonymoususerisrejectedbeforequeryingelasticsearch()
     {
         var elastic = FakeElastic.Empty();
         var schema = await TasksSchema.CreateAsync(elastic);
@@ -313,7 +313,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task Missing_backend_permission_query_fails_closed()
+    public async Task Missingbackendpermissionqueryfailsclosed()
     {
         var elastic = FakeElastic.Empty();
         var backend = new FakeBackendSearch { Query = _ => null };
@@ -326,7 +326,7 @@ public sealed class BaseTaskQueriesTests
     }
 
     [Test]
-    public async Task Elasticsearch_error_is_reported_as_search_failed()
+    public async Task Elasticsearcherrorisreportedassearchfailed()
     {
         var elastic = FakeElastic.Failing(400);
         var schema = await TasksSchema.CreateAsync(elastic);

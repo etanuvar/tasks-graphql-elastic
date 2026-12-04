@@ -20,15 +20,17 @@ public sealed class TasksSchema
 
     public static async Task<TasksSchema> CreateAsync(FakeElastic elastic, FakeBackendSearch? backend = null)
     {
-        var executor = await new ServiceCollection()
+        var services = new ServiceCollection()
             .AddLogging()
             .AddAuthorization()                       // polityki ASP.NET Core dla [Authorize]
             .AddSingleton(elastic.Client)
             .AddSingleton<EsConnectionSearch>()
-            .AddSingleton<IBaseTaskSearchRequestFactory>(backend ?? new FakeBackendSearch())
-            .AddGraphQL()
-            .AddTasksSchema()                         // ta sama konfiguracja co w Program.cs
-            .BuildRequestExecutorAsync();
+            .AddSingleton<IBaseTaskSearchRequestFactory>(backend ?? new FakeBackendSearch());
+
+        // Dokładnie ta sama rejestracja GraphQL co w aplikacji (w projekcie API: services.AddGraphQl()).
+        services.AddGraphQLServer().AddTasksSchema();
+
+        var executor = await services.BuildServiceProvider().GetRequestExecutorAsync();
 
         return new TasksSchema(executor);
     }
